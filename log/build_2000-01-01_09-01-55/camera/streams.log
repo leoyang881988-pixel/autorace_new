@@ -1,0 +1,19 @@
+[8.824s] Invoking command in '/home/iclab/autorace/build/camera': PYTHONPATH=/home/iclab/autorace/build/camera/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/iclab/autorace/install/camera/lib/python3.8/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/iclab/autorace/build/camera/build --no-deps symlink_data
+[10.705s] running develop
+[12.468s] running egg_info
+[12.477s] writing camera.egg-info/PKG-INFO
+[12.478s] writing dependency_links to camera.egg-info/dependency_links.txt
+[12.485s] writing entry points to camera.egg-info/entry_points.txt
+[12.485s] writing requirements to camera.egg-info/requires.txt
+[12.486s] writing top-level names to camera.egg-info/top_level.txt
+[12.682s] reading manifest file 'camera.egg-info/SOURCES.txt'
+[12.689s] writing manifest file 'camera.egg-info/SOURCES.txt'
+[12.906s] running build_ext
+[12.907s] Creating /home/iclab/autorace/install/camera/lib/python3.8/site-packages/camera.egg-link (link to .)
+[12.910s] Installing camera_node script to /home/iclab/autorace/install/camera/lib/camera
+[12.911s] Installing lane_follower_node script to /home/iclab/autorace/install/camera/lib/camera
+[12.911s] Installing yolo_node script to /home/iclab/autorace/install/camera/lib/camera
+[12.913s] 
+[12.913s] Installed /home/iclab/autorace/build/camera
+[12.913s] running symlink_data
+[13.219s] Invoked command in '/home/iclab/autorace/build/camera' returned '0': PYTHONPATH=/home/iclab/autorace/build/camera/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/iclab/autorace/install/camera/lib/python3.8/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/iclab/autorace/build/camera/build --no-deps symlink_data

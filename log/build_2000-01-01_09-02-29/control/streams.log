@@ -1,0 +1,19 @@
+[7.755s] Invoking command in '/home/iclab/autorace/build/control': PYTHONPATH=/home/iclab/autorace/build/control/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/iclab/autorace/install/control/lib/python3.8/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/iclab/autorace/build/control/build --no-deps symlink_data
+[9.735s] running develop
+[10.916s] running egg_info
+[10.918s] writing control.egg-info/PKG-INFO
+[10.920s] writing dependency_links to control.egg-info/dependency_links.txt
+[10.920s] writing entry points to control.egg-info/entry_points.txt
+[10.923s] writing requirements to control.egg-info/requires.txt
+[10.924s] writing top-level names to control.egg-info/top_level.txt
+[11.047s] reading manifest file 'control.egg-info/SOURCES.txt'
+[11.051s] writing manifest file 'control.egg-info/SOURCES.txt'
+[11.205s] running build_ext
+[11.207s] Creating /home/iclab/autorace/install/control/lib/python3.8/site-packages/control.egg-link (link to .)
+[11.213s] Installing controller_node script to /home/iclab/autorace/install/control/lib/control
+[11.214s] Installing lidar_node script to /home/iclab/autorace/install/control/lib/control
+[11.216s] Installing motor_node script to /home/iclab/autorace/install/control/lib/control
+[11.218s] 
+[11.219s] Installed /home/iclab/autorace/build/control
+[11.219s] running symlink_data
+[11.366s] Invoked command in '/home/iclab/autorace/build/control' returned '0': PYTHONPATH=/home/iclab/autorace/build/control/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/iclab/autorace/install/control/lib/python3.8/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/iclab/autorace/build/control/build --no-deps symlink_data

@@ -24,6 +24,8 @@ class MissionState(Enum):
     PARKING = 'parking'               # 正在停車
     WAIT_DUAL = 'wait_dual'
     WAIT_ROW = 'wait_row'
+    WAIT_8 = 'wait_8'
+    GOGO = 'gogo'
     TUNNEL = 'tunnel'
     FINISH = 'finish'
 
@@ -33,9 +35,19 @@ class ControllerNode(Node):
         super().__init__('controller_node')
 
         # ========= 狀態 =========
-        self.state = MissionState.TRAFFICLIGHT
-        self.follow_mode = 'none'
-        self.drive_mode = 'controller'
+        # self.state = MissionState.TRAFFICLIGHT
+        # self.follow_mode = 'none'
+        # self.drive_mode = 'controller'
+
+        self.state = MissionState.WAIT_TURN
+        self.follow_mode = 'dual'
+        self.drive_mode = 'line_follow'
+
+        ########### 分項賽2 ##############
+        # self.state = MissionState.WAIT_ROW
+        # self.follow_mode = 'dual'
+        # self.drive_mode = 'line_follow'
+
         # self.state = MissionState.TUNNEL
         # self.follow_mode = 'yellow'
         # self.drive_mode = 'controller'
@@ -62,7 +74,7 @@ class ControllerNode(Node):
         self.in_wall_follow_mode = True   # True=貼牆模式, False=避障找牆模式
 
         self.DIST_THRESHOLD = 290         # 前方障礙門檻260
-        self.RIGHT_THRESHOLD = 300        # 判斷右邊牆不見的門檻
+        self.RIGHT_THRESHOLD = 270        # 判斷右邊牆不見的門檻
         self.IDEAL_WALL_DISTANCE = 200    # 理想貼牆距離
         self.DEAD_ZONE = 20               # 誤差容許範圍
         self.KP = 1                   # 比例控制增益
@@ -76,12 +88,13 @@ class ControllerNode(Node):
         self.road_center=0
         self.no_line_count = 0
         self.detect_green=False
+        self.detect_red=False
 
         # 避障/停車保護
         self.avoid_running = False
         self.parking_running = False
         self.parking_distance_threshold = 850
-        self.parking_stop_dist = 210
+        self.parking_stop_dist = 280
         self.line_count=0
 
         # ========= Publisher =========
@@ -223,11 +236,11 @@ class ControllerNode(Node):
         self.publish_motor_cmd(150, -150)  
         time.sleep(0.9)
         self.publish_motor_cmd(150, 150)
-        time.sleep(2.4)
+        time.sleep(2.6)
         self.publish_motor_cmd(0, 0)
         time.sleep(2.0)
         self.publish_motor_cmd(-150, -150)
-        time.sleep(2.4)
+        time.sleep(2.5)
         self.publish_motor_cmd(150, -150)   
         time.sleep(1.1)
         self.publish_motor_cmd(150, 150)
@@ -287,9 +300,9 @@ class ControllerNode(Node):
         self.publish_motor_cmd(80, -80)   
         time.sleep(1.9)
         self.publish_motor_cmd(140, 140)
-        time.sleep(2.8)
+        time.sleep(2.4)
         self.publish_motor_cmd(-80, 80) 
-        time.sleep(1.8)
+        time.sleep(2.1)
         self.publish_motor_cmd(140, 140)
         time.sleep(1.0)
 
@@ -390,7 +403,7 @@ class ControllerNode(Node):
                 self.get_logger().info('MAZE: back to wall follow')
 
             else:
-                self.publish_motor_cmd(160, 10)
+                self.publish_motor_cmd(160, 10)    #######find wall small
                 self.get_logger().info('MAZE: searching for wall...')
 
     # =====================================================
@@ -441,10 +454,19 @@ class ControllerNode(Node):
             if class_id == 6:
                 self.set_state(
                     MissionState.FOLLOW_WHITE,
+                    follow_mode='yellow',
+                    drive_mode='controller',
+                    reason=f'Detected turn sign class {class_id}'
+                )
+                self.publish_motor_cmd(100, 80)
+                time.sleep(1.9)
+                self.set_state(
+                    MissionState.FOLLOW_WHITE,
                     follow_mode='white',
                     drive_mode='line_follow',
                     reason=f'Detected turn sign class {class_id}'
                 )
+
             elif class_id == 2:
                 self.set_state(
                     MissionState.FOLLOW_YELLOW,
@@ -452,7 +474,7 @@ class ControllerNode(Node):
                     drive_mode='controller',
                     reason=f'Detected turn sign class {class_id}'
                 )
-                self.publish_motor_cmd(50, 150)
+                self.publish_motor_cmd(80, 180)
                 time.sleep(1.9)
                 self.set_state(
                     MissionState.FOLLOW_YELLOW,
@@ -460,6 +482,25 @@ class ControllerNode(Node):
                     drive_mode='line_follow',
                     reason=f'Detected turn sign class {class_id}'
                 )
+                # ##################遇到 X 寫死#################### 
+                # if class_id == 1:
+                #     self.set_state(
+                #         MissionState.FOLLOW_YELLOW,
+                #         follow_mode='white',
+                #         drive_mode='controller',
+                #         reason=f'Detected X {class_id}'
+                #     )
+                #     self.publish_motor_cmd(80, 180) #左轉
+                #     time.sleep(1.9)
+                #     self.set_state(
+                #         MissionState.FOLLOW_DUAL,
+                #         follow_mode='dual',
+                #         drive_mode='line_follow',
+                #         reason=f'Detected turn sign class {class_id}'
+                #     )
+                # ################################################ 
+
+
         # 白線/黃線中看到施工號誌或 P
         elif self.state in [MissionState.FOLLOW_WHITE, MissionState.FOLLOW_YELLOW, MissionState.FOLLOW_DUAL]:
             # if class_id == 1:
@@ -469,6 +510,24 @@ class ControllerNode(Node):
             #         drive_mode='line_follow',
             #         reason='Detected construction sign (class 5), keep following white line'
             #     )
+             ##################遇到 X 寫死#################### 
+            if class_id == 1:
+                self.set_state(
+                    MissionState.FOLLOW_WHITE,
+                    follow_mode='white',
+                    drive_mode='controller',
+                    reason=f'Detected X {class_id}'
+                )
+                self.publish_motor_cmd(230, 30) #右轉
+                time.sleep(1.5)
+                self.set_state(
+                    MissionState.FOLLOW_DUAL,
+                    follow_mode='dual',
+                    drive_mode='line_follow',
+                    reason=f'Detected turn sign class {class_id}'
+                )
+            # ################################################ 
+
             if class_id == 5:
                 self.set_state(
                     MissionState.WAIT_OBSTACLE,
@@ -486,11 +545,38 @@ class ControllerNode(Node):
         elif self.state == MissionState.WAIT_DUAL:
             if class_id == 2: 
                 self.set_state(
-                    MissionState.WAIT_ROW,
+                    MissionState.WAIT_8,
+                    follow_mode='yellow',
+                    drive_mode='controller',
+                    reason=f'偷偷左轉 {class_id}'
+                )
+                self.publish_motor_cmd(120, 200)
+                time.sleep(1.9)
+
+                self.set_state(
+                    MissionState.WAIT_8,
                     follow_mode='dual',
                     drive_mode='line_follow',
                     reason=f'WAIT_ROW {class_id}'
                 )
+        elif self.state == MissionState.WAIT_8:
+            if class_id == 8:
+                self.set_state(
+                    MissionState.WAIT_ROW,
+                    follow_mode='dual',
+                    drive_mode='controller',
+                    reason=f'stop to WAIT_ROW {class_id}'
+                )
+                self.publish_motor_cmd(30, 30)
+                time.sleep(1)
+            else:
+                self.set_state(
+                    MissionState.WAIT_8,
+                    follow_mode='dual',
+                    drive_mode='line_follow',
+                    reason=f'WAIT_ROW {class_id}'
+                )
+                
         elif self.state == MissionState.WAIT_ROW:
             if class_id == 7:
                 self.set_state(
@@ -503,17 +589,23 @@ class ControllerNode(Node):
             elif class_id == 4:
                 self.in_wall_follow_mode = True
                 self.set_state(
+                    MissionState.GOGO,
+                    follow_mode='yellow',
+                    drive_mode='controller',
+                    reason=f'wait in TUNNEL {class_id}'
+                )
+
+                self.publish_motor_cmd(0,0)
+                time.sleep(1.5)
+                self.publish_motor_cmd(170, 200)
+                time.sleep(2)
+
+                self.set_state(
                     MissionState.TUNNEL,
                     follow_mode='yellow',
                     drive_mode='controller',
                     reason=f'in TUNNEL {class_id}'
                 )
-                # self.publish_motor_cmd(0, 0) #####
-                # time.sleep(0.5)
-                self.publish_motor_cmd(200, 200)
-                time.sleep(1.3)
-                # self.publish_motor_cmd(0, 0) #####
-                # time.sleep(0.5)
             else:
                 self.set_state(
                     MissionState.WAIT_ROW,
@@ -622,6 +714,7 @@ class ControllerNode(Node):
         self.found = ddd.get('found', False)
         self.road_center = ddd.get('road_center', 0)
         self.detect_green=ddd.get('detect_green', False)
+        self.detect_red=ddd.get('detect_red', False)
         # if self.state == MissionState.WAIT_PARK:
         #     if self.road_center > 350:
         #         self.no_line_count += 1
@@ -661,19 +754,28 @@ class ControllerNode(Node):
         #             )
         #     else:
         #         self.line_count = 0
+
         if self.state == MissionState.TUNNEL:
             if self.found :
                 self.get_logger().warn(f'找到黃線 {self.no_line_count} 次')
                 ###########333###
-                # self.set_state(
-                #     MissionState.FINISH,
-                #     follow_mode='dual',
-                #     drive_mode='line_follow',
-                #     reason=f'TUNNEL FINISH to follow line'
-                # )
-
-        
-
+                self.set_state(
+                    MissionState.FINISH,
+                    follow_mode='dual',
+                    drive_mode='line_follow',
+                    reason=f'TUNNEL FINISH to follow line'
+                )
+            ##################偵測紅色結束####################
+            # if self.detect_red :
+            #     self.set_state(
+            #         MissionState.FINISH,
+            #         follow_mode='dual',
+            #         drive_mode='controller',
+            #         reason=f'TUNNEL FINISH to follow line'
+            #     )
+            #     self.publish_motor_cmd(180, 180)
+            #     time.sleep(20)
+            
         # if self.state == MissionState.WAIT_PARK:
         #     if not self.found:
         #         self.no_line_count += 1
@@ -682,8 +784,6 @@ class ControllerNode(Node):
         #         self.no_line_count = 0
         # else:
         #     self.no_line_count = 0
-
-
 
 def main(args=None):
     rclpy.init(args=args)
@@ -696,7 +796,6 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-
 
 if __name__ == '__main__':
     main()

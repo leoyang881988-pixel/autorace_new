@@ -13,7 +13,7 @@ from ultralytics import YOLO
 import json
 import torch
 
-MIN_AREA_THRESHOLD = 7000
+MIN_AREA_THRESHOLD = 6500
 
 
 class YoloNode(Node):

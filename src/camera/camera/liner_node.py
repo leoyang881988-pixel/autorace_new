@@ -26,6 +26,8 @@ class LaneFollowerNode(Node):
         # drive_mode: 決定現在是不是這顆 node 有控制權
         self.drive_mode = 'none'
         self.detect_green = False
+        self.detect_red = False
+
 
         # ===== PID 參數 =====
         self.pid_settings = {
@@ -131,6 +133,8 @@ class LaneFollowerNode(Node):
         road_center, found, debug_frame = self.detect_lane(frame, self.mode)
         green_detected = self.detect_green_light(frame)
         self.detect_green = green_detected
+        red_detected = self.detect_red_light(frame)
+        self.detect_red = red_detected
 
         cv2.imshow('line_debug_camera', debug_frame)
         cv2.waitKey(1)
@@ -140,7 +144,8 @@ class LaneFollowerNode(Node):
             'drive_mode': self.drive_mode,
             'found': found,
             'road_center': int(road_center),
-            'detect_green': self.detect_green
+            'detect_green': self.detect_green,
+            'detect_red': self.detect_red
         }
         if self.drive_mode != 'line_follow':
             lane_info['error'] = None
@@ -241,16 +246,18 @@ class LaneFollowerNode(Node):
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
 
         # 綠色範圍設定 (HSV 空間)
-        lower_green = np.array([40, 40, 100])
+        lower_green = np.array([66, 91, 160])
         upper_green = np.array([90, 255, 255])
+
+
 
         mask = cv2.inRange(hsv, lower_green, upper_green)
 
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         for cnt in contours:
             area = cv2.contourArea(cnt)
-            print("area=", area)
-            if area > 40:  # 過濾小雜訊
+            # print("area=", area)
+            if area > 60:  # 過濾小雜訊
                 x, y, w, h = cv2.boundingRect(cnt)
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
                 cv2.putText(frame, "Green", (x, y - 10),
@@ -259,6 +266,42 @@ class LaneFollowerNode(Node):
 
         cv2.putText(frame, "No Green Detected", (10, 30),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+        return False
+    
+    def detect_red_light(self, frame):
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+
+        lower_red1 = np.array([0, 119, 124])
+        upper_red1 = np.array([30, 255, 255])
+        lower_red2 = np.array([153, 0, 81])
+        upper_red2 = np.array([180, 255, 255])
+
+
+
+        mask1 = cv2.inRange(hsv, lower_red1, upper_red1)
+        mask2 = cv2.inRange(hsv, lower_red2, upper_red2)
+        mask = cv2.bitwise_or(mask1, mask2)
+
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        height, width, _ = frame.shape
+        box_x, box_y, box_w, box_h = int(width/2 - 200), 0, 400, 200
+        cv2.rectangle(frame, (box_x, box_y), (box_x + box_w, box_y + box_h), (255, 0, 0), 2)
+
+        for cnt in contours:
+            area = cv2.contourArea(cnt)
+            print("RED area =", area)
+
+            if area > 250:
+                x, y, w, h = cv2.boundingRect(cnt)
+                cx, cy = x + w // 2, y + h // 2
+
+                if box_x <= cx <= box_x + box_w and box_y <= cy <= box_y + box_h:
+                    cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 0, 255), 2)
+                    cv2.putText(frame, "RED", (x, y - 10),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+                    return True
+
         return False
 
     def detect_lane(self, frame, mode):
@@ -291,14 +334,17 @@ class LaneFollowerNode(Node):
         roi = frame[y_start:y_end, x_start:x_end]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-        lower_yellow = np.array([15, 80, 80])
+        lower_yellow = np.array([0, 9, 80])
         upper_yellow = np.array([40, 255, 255])
-        lower_white  = np.array([0, 0, 236])
-        upper_white  = np.array([179, 37, 255])
-
+        lower_white  = np.array([0, 0, 231])
+        upper_white  = np.array([0, 13, 255])
 
         yellow_mask = cv2.inRange(hsv, lower_yellow, upper_yellow)
         white_mask = cv2.inRange(hsv, lower_white, upper_white)
+
+        combined_mask = cv2.bitwise_or(yellow_mask, white_mask)
+        masked_roi = cv2.bitwise_and(roi, roi, mask=combined_mask)
+        frame[y_start:y_end, x_start:x_end] = masked_roi
 
         yellow_x = self.find_line_center_x(yellow_mask)
         white_x = self.find_line_center_x(white_mask)
@@ -333,11 +379,20 @@ class LaneFollowerNode(Node):
         roi = frame[y_start:y_end, x_start:x_end]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-        lower_white  = np.array([0, 0, 236])
-        upper_white  = np.array([179, 37, 255])
+        # lower_white  = np.array([0, 0, 231])
+        # upper_white  = np.array([0, 13, 255])
+        lower_white  = np.array([39, 0, 162])
+        upper_white  = np.array([163, 41, 255])
+
+
 
         white_mask = cv2.inRange(hsv, lower_white, upper_white)
+
+        masked_roi = cv2.bitwise_and(roi, roi, mask=white_mask)
+        frame[y_start:y_end, x_start:x_end] = masked_roi
+
         white_x = self.find_line_center_x(white_mask)
+        
 
         found = white_x is not None
 
@@ -365,11 +420,15 @@ class LaneFollowerNode(Node):
         roi = frame[y_start:y_end, x_start:x_end]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
 
-        lower_yellow = np.array([15, 80, 80])
+        lower_yellow = np.array([0, 9, 80])
         upper_yellow = np.array([40, 255, 255])
 
 
         yellow_mask = cv2.inRange(hsv, lower_yellow, upper_yellow)
+
+        masked_roi = cv2.bitwise_and(roi, roi, mask=yellow_mask)
+        frame[y_start:y_end, x_start:x_end] = masked_roi
+        
         yellow_x = self.find_line_center_x(yellow_mask)
 
         found = yellow_x is not None
