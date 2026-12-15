@@ -1,0 +1,118 @@
+FROM dustynv/ros:iron-desktop-l4t-r35.4.1
+
+ENV DEBIAN_FRONTEND=noninteractive
+SHELL ["/bin/bash", "-c"]
+
+# remove stale ROS repo/key first
+RUN rm -f /etc/apt/sources.list.d/ros2.list \
+          /etc/apt/sources.list.d/ros-latest.list \
+          /usr/share/keyrings/ros-archive-keyring.gpg \
+          /etc/apt/trusted.gpg.d/ros.asc \
+          /etc/apt/trusted.gpg.d/ros.gpg || true
+
+# base tools
+RUN apt-get update && apt-get install -y \
+    curl \
+    gnupg2 \
+    lsb-release \
+    ca-certificates \
+    python3-pip \
+    python3-opencv \
+    python3-dev \
+    libopenblas-dev \
+    git \
+    wget \
+    vim \
+    nano \
+    tmux \
+    sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+# add fresh ROS key
+RUN curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+    -o /tmp/ros.key && \
+    gpg --dearmor -o /usr/share/keyrings/ros-archive-keyring.gpg /tmp/ros.key && \
+    rm -f /tmp/ros.key
+
+# add fresh ROS 2 repo
+RUN echo "deb [arch=arm64 signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
+http://packages.ros.org/ros2/ubuntu $(lsb_release -cs) main" \
+> /etc/apt/sources.list.d/ros2.list
+
+RUN apt-get update
+
+# pip basic upgrade #######
+RUN python3 -m pip install --no-cache-dir --upgrade \
+    pip \
+    wheel \
+    setuptools \
+    importlib-metadata
+
+# -------------------------------------------------------
+# IMPORTANT:
+# Install Jetson-specific PyTorch FIRST.
+# Do NOT let ultralytics pull a random CPU torch from PyPI.
+# JetPack 5.1.1 / L4T r35.4.1 -> CUDA 11.4 -> use NVIDIA JP v511 torch wheel
+# -------------------------------------------------------
+ENV TORCH_INSTALL=https://developer.download.nvidia.com/compute/redist/jp/v511/pytorch/torch-2.0.0+nv23.05-cp38-cp38-linux_aarch64.whl
+
+RUN python3 -m pip install --no-cache-dir ${TORCH_INSTALL}
+
+# torchvision matched to torch 2.0.x on Jetson
+RUN python3 -m pip install --no-cache-dir torchvision==0.15.1
+
+# ultralytics after torch is already fixed
+RUN python3 -m pip install --no-cache-dir "ultralytics<8.3.60"
+
+################
+
+# install Dynamixel SDK
+RUN python3 -m pip install --no-cache-dir dynamixel-sdk
+
+# remove pip OpenCV packages to avoid conflict with apt python3-opencv
+RUN python3 -m pip uninstall -y \
+    opencv-python \
+    opencv-python-headless \
+    opencv-contrib-python \
+    opencv-contrib-python-headless || true
+
+# reinstall apt OpenCV cleanly
+RUN apt-get update && \
+    apt-get install --reinstall -y python3-opencv && \
+    rm -rf /var/lib/apt/lists/*
+
+# upgrade typing_extensions
+RUN python3 -m pip install --no-cache-dir --upgrade typing_extensions
+
+
+###################
+
+
+
+# helpful runtime env for Jetson import issues
+ENV LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libgomp.so.1
+ENV PYTHONUNBUFFERED=1
+ENV QT_X11_NO_MITSHM=1
+
+# create user but DO NOT switch by default
+# Jetson GPU access inside container is often safer as root
+RUN useradd -ms /bin/bash work && \
+    echo "work ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers && \
+    mkdir -p /workspace && \
+    chown -R work:work /workspace
+
+WORKDIR /workspace
+
+# simple check script
+RUN echo '#!/bin/bash\n\
+set -e\n\
+echo "Python: $(python3 --version)"\n\
+echo "Torch test..."\n\
+python3 - <<PY\n\
+import torch\n\
+print(\"torch:\", torch.__version__)\n\
+print(\"cuda available:\", torch.cuda.is_available())\n\
+print(\"torch cuda:\", torch.version.cuda)\n\
+PY\n' > /usr/local/bin/check_torch && chmod +x /usr/local/bin/check_torch
+
+CMD ["bash"]
